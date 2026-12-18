@@ -1,11 +1,15 @@
 """
 aidetect check — both detectors over one draft, worst opinion wins.
 
-Runs the desklib segment scorer and Binoculars on the same draft and takes the
+Runs the Vanguard segment scorer and Binoculars on the same draft and takes the
 WORST opinion per sentence: red beats amber beats clean. Averaging would hide
 exactly the disagreement worth seeing — a region only one detector dislikes is
 a region a third, differently-tuned detector (the one the teacher runs) might
 dislike too.
+
+One exception: Binoculars can raise a sentence to amber but never to red.
+On the corpora it flagged 5/144 human paragraphs where Vanguard flagged 0, so
+a Binoculars-only red would mostly be its own false alarms (2026-12-18).
 
 There are no ensemble weights and never will be: the calibration set is 144
 paragraphs from 48 essays, which cannot support fitting any. The combination rule stays one
@@ -41,23 +45,21 @@ def main(argv=None):
                     help="genre tag, e.g. 'tech': judge against thresholds calibrated with the same --tag")
     args = ap.parse_args(argv)
 
-    # min_words=0: short connective paragraphs are scored too — by the desklib
+    # min_words=0: short connective paragraphs are scored too — by the Vanguard
     # windows. Binoculars skips them below (they score as noise there).
     paragraphs = read_paragraphs(args.path, min_words=0)
     if not paragraphs:
         print("No prose found.")
         return 1
 
-    # --- pass 1: desklib sentence windows ---
+    # --- pass 1: Vanguard sentence windows ---
     from . import detect
     device = detect.pick_device()
-    print(f"[1/2] desklib segments on {device}...")
+    print(f"[1/2] Vanguard segments on {device}...")
     tokenizer, model = detect.load_model(device)
-    red, amber, fitted = detect.load_desklib_band(args.tag)
-    detect.band_note(red, amber, fitted)
-    sentences, desklib_scores = detect.score_windows(paragraphs, tokenizer, model, device)
-    desklib_statuses = [classify(score, red, amber) for score in desklib_scores]
-    del model, tokenizer   # free ~1.5GB before the Binoculars pair loads
+    sentences, vanguard_scores = detect.score_windows(paragraphs, tokenizer, model, device)
+    vanguard_statuses = [classify(score) for score in vanguard_scores]
+    del model, tokenizer   # free ~1.6GB before the Binoculars pair loads
 
     # --- pass 2: Binoculars, per paragraph ---
     from . import binoculars as bino
@@ -72,27 +74,29 @@ def main(argv=None):
         print(f"warning: {what} was never calibrated, using placeholder {bino_threshold}")
 
     paragraph_status = {}
+    bino_red = []   # paragraphs past the Binoculars threshold, reported but shown as amber
     for number, paragraph in enumerate(paragraphs):
         if len(paragraph.split()) < MIN_WORDS:
-            continue   # too short for Binoculars; the desklib windows cover it
+            continue   # too short for Binoculars; the Vanguard windows cover it
         score = bino.score_text(paragraph, btokenizer, observer, performer, bdevice, backend)
         # lower = more AI for Binoculars
         if score < bino_threshold:
-            paragraph_status[number] = "red"
+            bino_red.append(number)
+            paragraph_status[number] = "amber"   # capped: Binoculars never makes red
         elif bino_amber is not None and score < bino_amber:
             paragraph_status[number] = "amber"
-    bino_red = sum(1 for status in paragraph_status.values() if status == "red")
-    bino_amber_count = len(paragraph_status) - bino_red
+    bino_amber_count = len(paragraph_status) - len(bino_red)
 
     # --- union: each sentence takes the worse of the two verdicts ---
     combined = []
-    for (number, _sentence), desklib_status in zip(sentences, desklib_statuses):
-        combined.append(worse(desklib_status, paragraph_status.get(number, "clean")))
+    for (number, _sentence), vanguard_status in zip(sentences, vanguard_statuses):
+        combined.append(worse(vanguard_status, paragraph_status.get(number, "clean")))
 
-    print("\nstatus = worst of desklib segment and Binoculars paragraph; score shown is desklib's")
-    print_report(sentences, desklib_scores, combined)
-    desklib_red_share, _ = word_shares(sentences, desklib_statuses)
-    print(f"desklib alone: {desklib_red_share:.0%} red | "
-          f"Binoculars: {bino_red} paragraphs red, {bino_amber_count} borderline")
+    print("\nstatus = worst of Vanguard segment and Binoculars paragraph (Binoculars capped at amber);"
+          " score shown is Vanguard's")
+    print_report(sentences, vanguard_scores, combined)
+    vanguard_red_share, _ = word_shares(sentences, vanguard_statuses)
+    print(f"Vanguard alone: {vanguard_red_share:.0%} red | "
+          f"Binoculars: {len(bino_red)} paragraphs past its threshold, {bino_amber_count} borderline")
     print("reminder: directional only, not a Turnitin score.")
     return 0

@@ -9,6 +9,13 @@ skips anything under 25 words, and short formulaic connective prose
 (transitions, the sentences around figures) is exactly what detectors flag
 most. Sliding windows absorb those short paragraphs instead of skipping them.
 
+Windows never cross a paragraph edge (paragraph_windows). With Vanguard, a
+window straddling a human and an AI paragraph scores red, and worst-window-wins
+then painted the human neighbours red too: on 40 synthetic drafts (3 human + 1
+AI paragraph) 34% of human words went red. Clipped at paragraph edges: 0%,
+with 94% of AI words still red (2026-12-18). A short paragraph becomes its own
+window; Vanguard flags only 1-2% of 1-3 sentence human chunks, so that is safe.
+
 Only window arithmetic lives in this module, no torch: detect.py and check.py
 bring the model and pass scores in, so the tests can run this file without
 downloading anything.
@@ -29,10 +36,13 @@ STRIDE = 3   # a new window starts every 3 sentences, so windows overlap
 # closer stays part of the sentence, only the whitespace is consumed.
 SENTENCE_END = re.compile(r'(?<=[.!?]["”’)\]])\s+|(?<=[.!?])\s+')
 
-# red is the desklib model's own decision boundary; amber is the stand-in used
-# until `aidetect calibrate` has fitted a data-derived edge from the corpus
-RED_DEFAULT = 0.5
-AMBER_FALLBACK = 0.35
+# Vanguard's bands, both published numbers, neither fitted on our corpus:
+# red = GPTHero's "AI, moderate" cutoff (raw 0.929988, fitted on 11,315 texts,
+# github.com/Blueturboguy07/gpthero engine/data/calibration.json, MIT);
+# amber = the model card's own 0.5 boundary. On aidetect's corpora (2026-12-18)
+# red flagged 0/144 human paragraphs and caught 140/144 AI; amber held the rest.
+RED = 0.93
+AMBER = 0.5
 
 SEVERITY = {"clean": 0, "amber": 1, "red": 2}
 
@@ -70,6 +80,22 @@ def build_windows(sentence_count):
         start += STRIDE
 
 
+def paragraph_windows(sentences):
+    """(start, end) pairs over the flat [(paragraph_number, sentence), ...]
+    list from document_sentences, built inside each paragraph so no window
+    ever mixes two paragraphs."""
+    windows = []
+    start = 0
+    while start < len(sentences):
+        end = start
+        while end < len(sentences) and sentences[end][0] == sentences[start][0]:
+            end += 1
+        for a, b in build_windows(end - start):
+            windows.append((start + a, start + b))
+        start = end
+    return windows
+
+
 def sentence_scores(sentence_count, windows, window_scores):
     """Each sentence takes the WORST (highest) score of any window covering it,
     so a sentence that drags down only one of its windows still surfaces."""
@@ -81,7 +107,7 @@ def sentence_scores(sentence_count, windows, window_scores):
     return worst_per_sentence
 
 
-def classify(score, red=RED_DEFAULT, amber=AMBER_FALLBACK):
+def classify(score, red=RED, amber=AMBER):
     if score >= red:
         return "red"
     if score >= amber:

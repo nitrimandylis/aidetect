@@ -22,8 +22,8 @@ OFFLINE_ENV = {
 COMMANDS = {
     "download":  ("aidetect.download",   "fetch the models once; every other command is offline"),
     "count":     ("aidetect.count",      "IB-rules word count for a draft"),
-    "score":     ("aidetect.detect",     "score paragraphs with the desklib detector"),
-    "check":     ("aidetect.check",      "run both detectors, worst opinion wins"),
+    "score":     ("aidetect.detect",     "score paragraphs with the Vanguard detector"),
+    "check":     ("aidetect.check",      "run both detectors, worst opinion wins (Binoculars capped at amber)"),
     "bino":      ("aidetect.binoculars", "second opinion via Binoculars (needs a model pair)"),
     "extract":   ("aidetect.extract",    "pull finished prose out of a .docx into a .txt"),
     "calibrate": ("aidetect.calibrate",  "fit a Binoculars threshold on your own labelled set"),

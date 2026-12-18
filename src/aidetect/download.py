@@ -1,7 +1,7 @@
 """
 `aidetect download`: the only command that talks to the network.
 
-Fetches the desklib detector and, on request, a Binoculars pair into the
+Fetches the Vanguard detector and, on request, a Binoculars pair into the
 Hugging Face cache. Every other command runs with HF_HUB_OFFLINE=1 and fails
 fast if something is missing, so this is the one place a download can happen.
 
@@ -13,7 +13,7 @@ Where things go:
     (default ~/.cache/ai-detect-mlx).
 
 Usage:
-    aidetect download                     # desklib only, ~1.5GB
+    aidetect download                     # Vanguard only, ~1.6GB
     aidetect download /Volumes/big/models # same, into that folder, remembered
     aidetect download --pair gemma --mlx  # plus the Gemma 4 MLX pair (Apple Silicon)
     aidetect download --pair small        # plus the Qwen 0.5B torch pair
@@ -38,7 +38,7 @@ def main(argv):
     ap.add_argument("dir", nargs="?", default=None,
                     help="folder to keep the models in; saved so every later run uses it")
     ap.add_argument("--pair", default=None,
-                    help="also fetch this Binoculars pair: small, big, gemma, gemma+ (default: desklib only)")
+                    help="also fetch this Binoculars pair: small, big, gemma, gemma+ (default: Vanguard only)")
     ap.add_argument("--mlx", action="store_true",
                     help="fetch the 4-bit MLX version of --pair and quantize the observer (Apple Silicon)")
     args = ap.parse_args(argv)

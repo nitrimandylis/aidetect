@@ -12,7 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from aidetect.segments import (STRIDE, WINDOW, build_windows, classify,  # noqa: E402
+from aidetect.segments import (STRIDE, WINDOW, build_windows, classify, paragraph_windows,  # noqa: E402
                                document_sentences, flagged_runs, sentence_scores,
                                split_sentences, word_shares, worse)
 
@@ -53,6 +53,19 @@ def test_short_paragraphs_are_absorbed_not_skipped():
     assert "This matters greatly." in texts
     # and it keeps its paragraph number for the bino union in check.py
     assert sentences[1] == (1, "This matters greatly.")
+
+
+def test_windows_never_cross_a_paragraph_edge():
+    """A window mixing a human and an AI paragraph painted the human one red.
+    Every window must sit inside one paragraph, and every sentence still lands
+    in at least one window, short paragraphs included."""
+    sentences = [(0, f"s{i}.") for i in range(10)] + [(1, "short.")] + [(2, f"t{i}.") for i in range(8)]
+    windows = paragraph_windows(sentences)
+    for start, end in windows:
+        assert len({sentences[i][0] for i in range(start, end)}) == 1
+    covered = {i for start, end in windows for i in range(start, end)}
+    assert covered == set(range(len(sentences)))
+    assert (10, 11) in windows   # the one-sentence paragraph is its own window
 
 
 def test_a_sentence_takes_its_worst_window():

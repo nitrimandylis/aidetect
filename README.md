@@ -15,7 +15,7 @@
 ![pypi](https://img.shields.io/badge/pypi-aidetect-3775A9?style=flat-square&labelColor=111111)
 ![language](https://img.shields.io/badge/language-python-3776AB?style=flat-square&labelColor=111111)
 ![runs](https://img.shields.io/badge/runs-offline-2ea043?style=flat-square&labelColor=111111)
-![model](https://img.shields.io/badge/model-desklib_DeBERTa-8957e5?style=flat-square&labelColor=111111)
+![model](https://img.shields.io/badge/model-Vanguard_ModernBERT-8957e5?style=flat-square&labelColor=111111)
 ![license](https://img.shields.io/badge/license-MIT-2ea043?style=flat-square&labelColor=111111)
 ![telemetry](https://img.shields.io/badge/telemetry-0_(it's_your_essay)-111111?style=flat-square&labelColor=111111)
 
@@ -28,8 +28,9 @@
 ## 🔍 What is this
 
 A command-line tool that reads a `.docx` or `.txt` and scores each paragraph
-0–1 on how AI-generated it reads, using the `desklib/ai-text-detector-v1.01`
-DeBERTa model — the one sitting at #1 on the RAID benchmark. Everything runs
+0–1 on how AI-generated it reads, using the
+[Vanguard](https://huggingface.co/ShantanuT01/vanguard-ai-text-detector)
+ModernBERT model (MIT, 2nd place at PAN-CLEF 2026). Everything runs
 on your own machine; `aidetect download` fetches the model once, and the only
 other command that touches the network is `generate`, which builds calibration
 sets through NVIDIA NIM. Scoring never does. You point it at your Extended Essay, it
@@ -47,7 +48,7 @@ caught." It is not, and cannot be, the number Turnitin shows a teacher.
 ```console
 nick@aidetect:~$ aidetect score EE-clean.txt
 P  1   0.08  [##------------------]
-P  2   0.71  [##############------]  <-- AI-ish
+P  2   0.98  [####################]  <-- AI-ish
 average AI score: 0.34   |   1/6 paragraphs flagged
 reminder: directional only, not a Turnitin score.
 ```
@@ -63,8 +64,8 @@ reminder: directional only, not a Turnitin score.
 | 05 | **optional third opinion** | [Ejhfast/fast-ai-detector], a separate lighter tool, for when both built-in detectors agree and you still want another read. Not part of any verdict |
 | 06 | **Binoculars (Gemma 4)** | a training-free perplexity-ratio detector — near chance with small Qwen pairs, but 92% on the labelled set once swapped to a Gemma 4 pair; see below |
 | 07 | **IB word count** | `aidetect count` (`--json` for scripts and agents) counts what the IB counts — no cover page, contents, headings, captions, tables, footnotes, citations or bibliography — and splits the total by section and sub-section, so an over-long draft tells you *where* |
-| 08 | **Turnitin-shaped segments** | `score --segments` slides overlapping 7-sentence windows across the prose — short connective paragraphs included, the ones paragraph mode skips — and reports *% of prose in flagged segments*, the same shape as Turnitin's headline number |
-| 09 | **combined verdict** | `aidetect check` runs the desklib segments and Binoculars over the same draft and takes the worst opinion per sentence — disagreement between detectors surfaces instead of averaging away |
+| 08 | **Turnitin-shaped segments** | `score --segments` slides overlapping 7-sentence windows through each paragraph — short connective paragraphs included, the ones paragraph mode skips — and reports *% of prose in flagged segments*, the same shape as Turnitin's headline number. Windows never cross a paragraph edge, so one AI paragraph cannot paint its human neighbours red |
+| 09 | **combined verdict** | `aidetect check` runs the Vanguard segments and Binoculars over the same draft and takes the worst opinion per sentence, with Binoculars capped at amber. Disagreement surfaces instead of averaging away, but only the stronger detector can turn a sentence red |
 
 ## 🚀 Run it
 
@@ -74,7 +75,7 @@ uv tool install aidetect      # or: pipx install aidetect
 
 ```bash
 aidetect                                   # list the subcommands
-aidetect download                          # fetch the desklib model once (~1.5GB)
+aidetect download                          # fetch the Vanguard model once (~1.6GB)
 aidetect download ~/models                 # same, into that folder, remembered for every run
 aidetect download --pair gemma --mlx       # plus the Gemma 4 pair for bino/check
 aidetect count "draft.docx" --limit 4000   # IB word count, by section
@@ -84,14 +85,13 @@ aidetect extract "draft.docx" OUT.txt      # same, into a file you name
 aidetect score "draft.docx"                # score a whole draft, paragraph by paragraph
 aidetect score "draft.docx" --segments     # Turnitin-shaped: % of prose in flagged windows
 aidetect score --text "one sentence"       # score a single string
-aidetect score "draft.docx" --segments --tag tech   # judge against the tech-calibrated band
 aidetect bino  "draft.docx" --mlx --pair gemma
 aidetect bino  "draft.docx" --mlx --pair gemma --tag tech --threshold 0.8   # genre tag, or your own cut-off
-aidetect check "draft.docx"                # both detectors, worst opinion wins
+aidetect check "draft.docx"                # both detectors, worst opinion wins (Binoculars capped at amber)
 aidetect check "draft.docx" --pair gemma --no-mlx --tag tech   # --pair, --mlx/--no-mlx and --tag
 ```
 
-`bino` defaults to the `small` pair and `--mlx` is off unless you pass it; `check` defaults to the `gemma` pair and turns `--mlx` on for Apple Silicon. `--threshold` overrides the calibrated cut-off, and `--tag` picks the thresholds calibrated with the same tag.
+`bino` defaults to the `small` pair and `--mlx` is off unless you pass it; `check` defaults to the `gemma` pair and turns `--mlx` on for Apple Silicon. `--threshold` overrides the calibrated cut-off, and `--tag` picks the Binoculars thresholds calibrated with the same tag. Vanguard's red and amber cut-offs are fixed and not genre-tagged.
 
 `count` and `extract` are instant and need no model. `score` and `bino` need a
 machine that can hold a transformer: built and tested on an 18GB Apple Silicon
@@ -149,14 +149,14 @@ flowchart LR
     A[".docx"] --> B["walk()<br/>structure: drop cover, contents,<br/>headings, captions, bibliography"]
     B --> C["aidetect count<br/>strip citations,<br/>total by section"]
     B --> P["is_prose()<br/>style floor: >= 25 words,<br/>no lists, tables or scaffolding"]
-    B --> S["sentence windows<br/>7 sentences, stride 3<br/>no length floor"]
-    P --> D1["desklib DeBERTa<br/>per paragraph"]
+    B --> S["sentence windows<br/>7 sentences, stride 3,<br/>inside each paragraph<br/>no length floor"]
+    P --> D1["Vanguard ModernBERT<br/>per paragraph"]
     P --> BN["Binoculars<br/>Gemma 4 pair<br/>per paragraph"]
-    S --> D2["desklib DeBERTa<br/>per window"]
+    S --> D2["Vanguard ModernBERT<br/>per window"]
     D1 --> O1["aidetect score<br/>0-1 + flags"]
     D2 --> O2["score --segments<br/>% of prose flagged"]
     BN --> O3["aidetect bino<br/>vs calibrated threshold"]
-    O2 --> K["aidetect check<br/>worst opinion<br/>per sentence"]
+    O2 --> K["aidetect check<br/>worst opinion per sentence,<br/>Binoculars capped at amber"]
     O3 --> K
 ```
 
@@ -179,20 +179,22 @@ counts those words, so the IB word count still does too.
 
 **Paragraph mode** applies the 25-word
 floor, because a fragment scores as noise on its own. **Segment mode** drops it
-and slides overlapping windows instead, so those same short connective sentences
-get scored inside a window with their neighbours — and formulaic linking prose is
-exactly what detectors flag. `check` runs the segment path and Binoculars
-together and takes the worse verdict per sentence.
+and slides overlapping windows through each paragraph instead, so short
+connective sentences are scored too, and formulaic linking prose is exactly
+what detectors flag. A paragraph shorter than a window is scored on its own;
+Vanguard flags only 1-2% of 1-3 sentence human chunks, so that is safe. `check`
+runs the segment path and Binoculars together and takes the worse verdict per
+sentence, Binoculars capped at amber.
 
 | file | job |
 |---|---|
 | `src/aidetect/cli.py` | the `aidetect` entry point — dispatches subcommands, importing each lazily so `count` never loads torch, and sets `HF_HUB_OFFLINE` first for everything but `download` |
-| `src/aidetect/download.py` | the command that fetches models: the desklib model and, on request, a Binoculars pair, into the folder you name or the Hugging Face default |
+| `src/aidetect/download.py` | the command that fetches models: the Vanguard model and, on request, a Binoculars pair, into the folder you name or the Hugging Face default |
 | `src/aidetect/text.py` | shared, torch-free: `walk()` reads a `.docx`'s structure once, `is_prose()` is the detector's separate style filter, `sample_problem()` vets a generated calibration sample before it is saved |
 | `src/aidetect/count.py` | the IB word count — sections, rollup, citation stripping, budget |
-| `src/aidetect/detect.py` | loads the desklib model, scores each paragraph, prints the bars and flags |
-| `src/aidetect/segments.py` | torch-free window arithmetic for `--segments` and `check`: sentence split, overlapping windows, worst-window scores, red/amber/clean |
-| `src/aidetect/check.py` | runs both detectors over one draft and unions the verdicts — worst opinion wins, no ensemble weights |
+| `src/aidetect/detect.py` | loads Vanguard, scores each paragraph (input stripped: a trailing newline alone can flip a verdict), prints the bars and flags |
+| `src/aidetect/segments.py` | torch-free window arithmetic for `--segments` and `check`: sentence split, overlapping windows inside each paragraph, worst-window scores, the red/amber cut-offs |
+| `src/aidetect/check.py` | runs both detectors over one draft and unions the verdicts — worst opinion wins, Binoculars capped at amber, no ensemble weights |
 | `src/aidetect/extract.py` | dumps a `.docx`'s countable prose into a `.txt`, the same words `count` counts |
 | `src/aidetect/binoculars.py` | training-free perplexity-ratio scorer over a base+instruct LM pair (Qwen, or Gemma 4 via `--mlx`; see below) |
 | `src/aidetect/calibrate.py` | fits a threshold on a labelled set you supply, saves it to `~/.config/aidetect` |
@@ -206,7 +208,8 @@ together and takes the worse verdict per sentence.
 | `tools/run_ocr.sh`, `tools/ocr_all.sh` | render a scan to 200 dpi pages and OCR it, one essay or a whole folder |
 | `tools/build_corpus.py` | turns scanned Extended Essays into corpus samples: paragraphs rebuilt from line geometry, footnote superscripts stripped, three paragraphs picked per essay |
 | `tools/ocr_bias.py` | measures what OCR does to a score, on the same prose read both ways |
-| `tests/` | count rules, Binoculars math, segment windows, corpus stripping, calibration grouping and the offline guard, all self-checking, no model download |
+| `tools/benchmark.py` | scores the corpora with Vanguard and Binoculars and prints the AUROC and flag-rate tables below; the harness for testing the next candidate model |
+| `tests/` | count rules, Binoculars math, segment windows, corpus stripping, calibration grouping and the offline guard, all self-checking; the one Vanguard test (input stripping) skips when the model is not downloaded |
 | `tests/fixtures/known_clean/` | the 24 hand-picked samples that predate the OCR pipeline; the strip rules must never edit them |
 | `pyproject.toml` | package metadata and dependencies — torch · transformers · python-docx, plus mlx-vlm on Apple Silicon |
 
@@ -366,33 +369,62 @@ An earlier run measured 79% for the tech tag and was wrongly read as
 "Binoculars is weak on technical prose": that number came from a contaminated AI
 class, and the story is in `corpora/ai-tech/README.md`.
 
-desklib stays the primary detector; Binoculars is now a usable second opinion
-rather than a dead end. The calibration sets are not shipped with the package —
+Binoculars is the second opinion; Vanguard (below) is the primary detector. The
+calibration sets are not shipped with the package —
 clone the repo to reproduce the numbers, or point `--human-dir`/`--ai-dir` at
 your own. Your fitted threshold lands in `~/.config/aidetect` and takes
 precedence over the shipped one, so it survives an upgrade.
 
-### The desklib amber band is per genre too
+## 🎯 Vanguard replaced desklib (0.6.0)
 
-`calibrate` fits it as the 90th percentile of human window scores, clamped so it
-never crosses desklib's own 0.5 red line:
+Up to 0.5.3 the primary detector was desklib's DeBERTa model. It was picked
+without a survey of the alternatives, and that was a mistake: Vanguard had been
+on Hugging Face since May 2026. Benchmarked on the same 144 + 144 corpus
+paragraphs (`tools/benchmark.py`), 2026-12-18:
 
-| band | windows | essays | human p90 | amber edge |
-|---|---|---|---|---|
-| default (humanities) | 107 | 31 | 0.8415 | 0.5, i.e. **empty** |
-| `--tag tech` | 65 | 17 | 0.7448 | 0.5, i.e. **empty** |
+| detector | AUROC | human paragraphs red | AI paragraphs red |
+|---|---|---|---|
+| **Vanguard** | **0.999** | **0/144** | **140/144** |
+| Binoculars (Gemma 4) | 0.975 | 5/144 | 134/144 |
+| desklib (removed) | 0.962 | 22/144 | 135/144 |
 
-**Both bands are empty, in both genres.** Nine in ten human windows are supposed
-to fall below the edge, but the 90th percentile of provably human 2008 Extended
-Essay prose sits *above* desklib's own 0.5 boundary either way, so there is no
-room below red for a band to live in. That is a limit of the model, not of the
-corpus.
+AUROC needs no threshold, so it is the fair column. Binoculars' thresholds were
+fitted on these same paragraphs and it still loses; Vanguard's cut-offs were not
+fitted here at all, and 57 of the 144 AI paragraphs come from a DeepSeek build
+dated after Vanguard's last update.
+Even at its best possible cut-off desklib tops out at 93.4% accuracy, because it
+ranks some human paragraphs above AI ones.
 
-The tech band briefly looked real. Fitted on 42 windows it read 0.4215, and this
-README said so. At 65 windows across 17 essays it reads 0.7448 and clamps to red
-like the humanities one. Take the conclusion, which has held at every corpus
-size, and not the percentile itself, which has moved by more than 0.3 each time
-the corpus grew.
+**The cut-offs are two published numbers, not a fit.** Red is raw P(AI) ≥ 0.93,
+the "AI, moderate" cut-off [GPTHero](https://github.com/Blueturboguy07/gpthero)
+fitted on 11,315 texts from 20 models (MIT). Amber is 0.5 up to red, the model
+card's own boundary. Amber is no longer empty, as desklib's always was: it holds
+the remaining AI paragraphs and the few borderline human ones.
+
+**Strip the input.** Vanguard is very sensitive to trailing whitespace: one human
+paragraph scored logit −4.68 stripped and +3.21 with its trailing newline. Every
+string is stripped before scoring and `tests/test_vanguard_strip.py` fails if
+that ever stops.
+
+**Windows stay inside paragraphs.** Vanguard is far more decisive than desklib,
+which exposed a flaw in segment mode: a window straddling a human and an AI
+paragraph scores red, and worst-window-wins then painted the human neighbours
+red. On 40 synthetic drafts (3 human paragraphs + 1 AI):
+
+| per-sentence rule | human words red | AI words red |
+|---|---|---|
+| worst window, windows cross paragraphs (old) | 34.3% | 93.6% |
+| mean of covering windows | 8.9% | 77.1% |
+| **worst window, windows inside each paragraph** | **0.0%** | **93.8%** |
+| one score per paragraph | 0.0% | 95.3% |
+
+**Binoculars is capped at amber in `check`.** On the corpora it puts 5 human
+paragraphs past its threshold where Vanguard puts none, so a Binoculars-only red
+would mostly be its own false alarm. It can still raise a sentence to amber.
+
+What this does not test: paraphrased or "humanised" AI text. GPTHero reports
+Vanguard misses about one in three of those, which is why Binoculars, a
+training-free second opinion, stays in `check`.
 
 ### Three paragraphs per essay, and why they are grouped
 
@@ -411,8 +443,8 @@ model-shaped writing into the human class, which is the same contamination the
 generator refuses for the AI class, mirrored and worse.
 
 Three paragraphs per essay, one from each third of the body, because the desklib
-amber band is a 90th percentile of human window scores and a dozen windows cannot
-support a percentile. Three rather than more because roughly 8% of a 4000-word
+amber band (removed in 0.6.0) was a 90th percentile of human window scores and a
+dozen windows cannot support a percentile. Three rather than more because roughly 8% of a 4000-word
 essay is a defensible excerpt.
 
 Paragraphs by one author are **not independent observations**, so `calibrate`
@@ -480,7 +512,7 @@ exemplars from 2009 and one 2013 essay, each with its own dated provenance in
 `sources-extra.json`. They came back in the archive restore after the first
 rebuild dropped them.
 
-**Stack:** python · pytorch · transformers · mlx-vlm · desklib DeBERTa
+**Stack:** python · pytorch · transformers · mlx-vlm · Vanguard ModernBERT
 
 The cross-check that matters is built in: `aidetect check` runs both detectors
 and takes the worse verdict. [Ejhfast/fast-ai-detector] is a separate, lighter
