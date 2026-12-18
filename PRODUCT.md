@@ -20,7 +20,7 @@ One command, eight subcommands. Subcommand modules import lazily, so the two
 that need no model stay instant.
 
 - `aidetect download [dir]` — the only command that fetches a model. Pulls the
-  desklib detector, and `--pair X [--mlx]` adds a Binoculars pair. A `dir`
+  Vanguard detector, and `--pair X [--mlx]` adds a Binoculars pair. A `dir`
   is remembered in `~/.config/aidetect/models-dir` and applied as `HF_HOME` on
   every later run, so the folder is chosen once. Every
   other command runs with `HF_HUB_OFFLINE=1` set before any import and exits 3
@@ -34,28 +34,29 @@ that need no model stay instant.
   are assessed prose. Word's own count is wrong for IB and does not say which
   section is bloated. `--json` emits the whole thing as one object for scripts
   and agents.
-- `aidetect score` — the **desklib/ai-text-detector-v1.01** model (DeBERTa, #1
-  on the RAID benchmark). Prints an AI score (0–1) per paragraph, flagging
-  anything >= 0.5. `--segments` switches to overlapping 7-sentence windows and
-  reports the share of prose sitting in flagged segments, which is the shape of
-  number Turnitin reports; windows also cover the short connective paragraphs
-  that paragraph mode skips.
-- `aidetect check` — runs the desklib segments and Binoculars over one draft and
-  takes the **worst opinion per sentence**. Detectors disagreeing is the signal,
-  so nothing is averaged. No ensemble weights: 48 calibration essays (144 paragraphs) cannot
+- `aidetect score` — the **Vanguard** model (ShantanuT01/vanguard-ai-text-detector,
+  ModernBERT-large, MIT, PAN-CLEF 2026 2nd place; replaced desklib in 0.6.0).
+  Prints an AI score (0–1) per paragraph: red at >= 0.93 (GPTHero's published
+  cut-off), amber from 0.5 (the model card's boundary). `--segments` switches to
+  overlapping 7-sentence windows inside each paragraph and reports the share of
+  prose sitting in flagged segments, which is the shape of number Turnitin
+  reports; windows also cover the short connective paragraphs that paragraph
+  mode skips. Windows never cross a paragraph edge.
+- `aidetect check` — runs the Vanguard segments and Binoculars over one draft and
+  takes the **worst opinion per sentence**, with Binoculars capped at amber.
+  Detectors disagreeing is the signal, so nothing is averaged. No ensemble weights: 48 calibration essays (144 paragraphs) cannot
   support fitting any.
 - `aidetect bino` — training-free third scorer (base + instruct LM pair,
   perplexity ÷ cross-perplexity). Shelved with the Qwen pairs (62–67% on the
   labelled set, near chance) but **revived by Gemma 4**: the E2B pair separates
   the set at 91.9%, held out an essay at a time. Gemma 4 is a multimodal checkpoint, so `--mlx` loads it
-  4-bit via mlx-vlm and runs it text-only, fitting an 18GB Mac in ~6GB. desklib
-  stays primary; Binoculars is a usable second opinion rather than a dead end.
+  4-bit via mlx-vlm and runs it text-only, fitting an 18GB Mac in ~6GB. Vanguard
+  is primary; Binoculars is the training-free second opinion.
 - `aidetect extract` — writes the paragraphs `count` counted into a `.txt`
   (`<name> prose.txt` unless you name one), so I can read what got counted. No
   detector filtering happens here; `score` applies its own.
 - `aidetect calibrate` — refits a Binoculars threshold on a labelled set you
-  name via `--human-dir`/`--ai-dir`, and writes it to `~/.config/aidetect`. It
-  also fits the desklib amber band on the same human folder. `--tag` keeps a
+  name via `--human-dir`/`--ai-dir`, and writes it to `~/.config/aidetect`. `--tag` keeps a
   genre calibration beside the default instead of overwriting it. Samples are
   grouped by the essay they came from, so the reported accuracy is
   leave-one-essay-out rather than the training fit, and each threshold file
@@ -137,11 +138,9 @@ that need no model stay instant.
   from its own PDF metadata rather than from the collection's blanket 2008
   copyright. They are the only certified-human CS prose here, and nine
   paragraphs is thin evidence for judging a CS IA.
-- The desklib amber band is empty in both genres. The human 90th percentile is
-  0.8415 over 107 humanities windows and 0.7448 over 65 technical ones, both
-  above desklib's own 0.5 boundary, so desklib flags well over a tenth of
-  provably human 2008 Extended Essay prose whatever the subject. That is a limit
-  of the model, not of the corpus. The p90 itself is unstable as the corpus
-  grows, so quote the finding rather than the number.
+- Vanguard is untested on paraphrased or "humanised" AI text; GPTHero reports
+  it misses about one in three of those. Binoculars stays in `check` for that.
+- desklib (removed in 0.6.0) flagged 22 of 144 provably human corpus
+  paragraphs; Vanguard flags 0 red. `tools/benchmark.py` reproduces the table.
 
 [Ejhfast/fast-ai-detector]: https://github.com/Ejhfast/fast-ai-detector
