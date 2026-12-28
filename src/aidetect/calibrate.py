@@ -6,9 +6,9 @@ specific to the model pair. This scores a labelled set (a folder of known-human
 prose against a folder of known-LLM prose on the same topics), finds the cutoff
 that best separates them, and saves it to ~/.config/aidetect.
 
-My own calibration set is not shipped with the package: it is 12 real pre-2020 IB
-Extended Essays and 12 LLM-written imitations, and it lives in corpora/ in the
-repo. Point --human-dir and --ai-dir at your own.
+My own calibration set is not shipped with the package: it is 144 paragraphs
+from 48 real pre-2020 IB Extended Essays and 144 LLM-written counterparts, and
+it lives in corpora/ in the repo. Point --human-dir and --ai-dir at your own.
 
     aidetect calibrate --human-dir corpora/human --ai-dir corpora/ai
     aidetect calibrate --human-dir corpora/human --ai-dir corpora/ai --mlx --pair gemma

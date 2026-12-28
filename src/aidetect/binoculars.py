@@ -16,8 +16,9 @@ out the "this topic is just easy/hard" effect that fools plain perplexity.
 The paper used a Falcon-7B pair (~28GB, won't fit an 18GB Mac). Small Qwen2.5
 pairs fit but barely separate human from AI text (~63%, near chance) — which is
 why this was shelved as a negative result. A Gemma 4 pair fixes that: it hits
-~96% on the calibration set. Gemma 4 ships as a multimodal checkpoint, so the
---mlx path loads it 4-bit via mlx-vlm and runs it text-only.
+91.9% on the humanities calibration set, leave-one-essay-out. Gemma 4 ships as
+a multimodal checkpoint, so the --mlx path loads it 4-bit via mlx-vlm and runs
+it text-only.
 
     aidetect bino path/to/draft.docx
     aidetect bino notes.txt --text "some sentence to score"

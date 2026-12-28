@@ -9,11 +9,11 @@ paragraphs from geometry -> pick the cleanest three per essay.
     ./ocr page-*.png > essay.tsv
     python3 build_corpus.py --tsv-dir scans/tsv --out-dir ../corpora/human --prefix h
 
-Three paragraphs per essay, not one, because the desklib amber band is fitted on
-the 90th percentile of human window scores and twelve windows cannot support a
-percentile. Three, not more, because ~8% of a 4000-word essay is a defensible
-excerpt and more is not. They are drawn one per third of the body so the class
-carries the same register spread a real essay does.
+Three paragraphs per essay, not one, because the desklib amber band (removed in
+0.6.0) was the 90th percentile of human window scores and twelve windows cannot
+support a percentile. Three, not more, because ~8% of a 4000-word essay is a
+defensible excerpt and more is not. They are drawn one per third of the body so
+the class carries the same register spread a real essay does.
 
 Nothing here edits prose. It selects, and it strips one specific OCR artifact
 (see FOOTNOTE_MARKERS). Letting a model tidy the text would put model-shaped
