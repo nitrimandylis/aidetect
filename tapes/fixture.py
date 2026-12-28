@@ -40,6 +40,13 @@ SECTIONS = [
     ("Conclusion", 1, [
         "Warmer water went with faster feeding in this one pool. A fair next "
         "step is to repeat the counts with several crabs and to log the wind.",
+        # Written by an AI model on purpose, so the demo shows a flagged paragraph.
+        "Ultimately, these findings underscore the intricate relationship "
+        "between environmental conditions and animal behaviour, highlighting "
+        "the crucial role that temperature plays in shaping coastal "
+        "ecosystems. By fostering a deeper understanding of these dynamics, "
+        "this investigation not only contributes to the broader discourse on "
+        "climate change but also paves the way for future research.",
     ]),
     ("Bibliography", 1, [
         "Made-up Author. A Made-up Guide to the Shore. Example Press, 2020.",

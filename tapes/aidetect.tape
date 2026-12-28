@@ -20,12 +20,16 @@ Type "REPO=$PWD; REAL=$HOME; uv run --python 3.14 --managed-python --project $RE
 Enter
 Sleep 8s
 Show
-Type "aidetect count draft.docx --limit 150"
+Type "aidetect count draft.docx --limit 200"
 Sleep 500ms
 Enter
 Sleep 5s
 Type "aidetect score draft.docx"
 Sleep 500ms
 Enter
+Sleep 1s
+# Model loading (~25s) is cut from the recording.
+Hide
 Wait+Screen@90s /reminder/
-Sleep 4s
+Show
+Sleep 5s
