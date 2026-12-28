@@ -2,7 +2,7 @@
 # Runs against tapes/fixture.py, not your real files: a fake HOME holding a short
 # synthetic Extended Essay draft (draft.docx, invented, not real coursework).
 # Build it first:  uv run --python 3.14 --managed-python --project . python tapes/fixture.py
-# The desklib model is read from the real ~/.cache/huggingface (HF_HOME), since
+# The Vanguard model is read from the real ~/.cache/huggingface (HF_HOME), since
 # the redirected HOME would hide it. Needs the model downloaded once.
 # Terminal settings match ghostty on the machine this was shot on:
 # Cascadia Code NF at 19, padding 12, swatch theme creation.
