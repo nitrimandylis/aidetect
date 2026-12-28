@@ -318,8 +318,8 @@ rather than a hundred.
 This exists because of a real failure. An earlier AI set was written by an
 assistant carrying house style rules (write tightly, no em dashes, active voice)
 and came out stylometrically *indistinguishable from the human class* it was
-supposed to oppose — mean sentence length 25.8 against the humans' 24.5, where a
-properly untuned AI class ran to 35.1. A too-human AI class pulls the clusters
+supposed to oppose — mean sentence length 25.8 against the humans' 24.5, where the
+clean-room set that replaced it ran to 31.5. A too-human AI class pulls the clusters
 together, lowers the threshold and makes the detector **more lenient**, which is
 the false-negative direction this tool exists to avoid. That set was
 withdrawn; `corpora/ai-tech/README.md` has the numbers.
