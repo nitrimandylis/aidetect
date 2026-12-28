@@ -209,7 +209,7 @@ sentence, Binoculars capped at amber.
 | `tools/build_corpus.py` | turns scanned Extended Essays into corpus samples: paragraphs rebuilt from line geometry, footnote superscripts stripped, three paragraphs picked per essay |
 | `tools/ocr_bias.py` | measures what OCR does to a score, on the same prose read both ways |
 | `tools/benchmark.py` | scores the corpora with Vanguard and Binoculars and prints the AUROC and flag-rate tables below; the harness for testing the next candidate model |
-| `tests/` | count rules, Binoculars math, segment windows, corpus stripping, calibration grouping and the offline guard, all self-checking; the one Vanguard test (input stripping) skips when the model is not downloaded |
+| `tests/` | count rules, Binoculars math, segment windows, corpus stripping, calibration grouping and the offline guard, all self-checking; the one Vanguard test (input stripping) needs `pytest` and skips when the model is not downloaded |
 | `tests/fixtures/known_clean/` | the 24 hand-picked samples that predate the OCR pipeline; the strip rules must never edit them |
 | `pyproject.toml` | package metadata and dependencies — torch · transformers · python-docx, plus mlx-vlm on Apple Silicon |
 
@@ -321,8 +321,8 @@ and came out stylometrically *indistinguishable from the human class* it was
 supposed to oppose — mean sentence length 25.8 against the humans' 24.5, where a
 properly untuned AI class ran to 35.1. A too-human AI class pulls the clusters
 together, lowers the threshold and makes the detector **more lenient**, which is
-the false-negative direction this tool exists to avoid. That set is quarantined
-in `corpora/ai-tech/` with the numbers written down.
+the false-negative direction this tool exists to avoid. That set was
+withdrawn; `corpora/ai-tech/README.md` has the numbers.
 
 Repeat `--model` to rotate models across topics so the class is not one model's
 quirks, and prefer a family different from the detector's own pair. The output

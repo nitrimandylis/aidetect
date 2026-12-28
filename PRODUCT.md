@@ -6,7 +6,8 @@ Turnitin, and whether the draft is over its word limit before I hand it in.
 
 Published to PyPI as `aidetect` so it installs rather than being cloned. 0.5.0
 (2026-09-12) added the enforced offline mode and the `download` command, in
-answer to issue #1; 0.5.1 (2026-10-03) is a docs refresh. Releases go out from a GitHub release via trusted publishing:
+answer to issue #1; 0.5.2 (2026-10-10) raised the floor to Python 3.11; 0.6.0
+(2026-12-18) replaced desklib with Vanguard. Releases go out from a GitHub release via trusted publishing:
 `.github/workflows/publish.yml`, no token anywhere. To ship a version: bump
 `version` in pyproject.toml, then draft a release tagged `v<version>`.
 

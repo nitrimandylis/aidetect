@@ -71,8 +71,8 @@ contamination `generate.py` refuses for the AI class, mirrored and worse.
 
 Three paragraphs per essay, one from each third of the body, because:
 
-- the desklib amber band is the 90th percentile of human window scores, and a
-  dozen windows cannot support a percentile;
+- the desklib amber band (removed in 0.6.0) was the 90th percentile of human
+  window scores, and a dozen windows cannot support a percentile;
 - three paragraphs carry the register spread a real essay has, which is why
   `generate.py` is given the same three positions;
 - roughly 8% of a 4000-word essay is a defensible excerpt and more is not, so

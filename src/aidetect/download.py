@@ -1,9 +1,10 @@
 """
-`aidetect download`: the only command that talks to the network.
+`aidetect download`: the only command that fetches a model.
 
 Fetches the Vanguard detector and, on request, a Binoculars pair into the
 Hugging Face cache. Every other command runs with HF_HUB_OFFLINE=1 and fails
 fast if something is missing, so this is the one place a download can happen.
+(`aidetect generate` also uses the network, to call NVIDIA NIM.)
 
 Where things go:
   * Hugging Face models: the folder given here, remembered in

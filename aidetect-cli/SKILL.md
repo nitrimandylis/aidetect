@@ -1,6 +1,6 @@
 ---
 name: aidetect-cli
-description: Drive the aidetect CLI — counts a draft the way the IB counts it (by section, against a word limit) and scores prose offline for how AI-generated it reads. Use whenever the user asks how long a draft is, whether an EE or IA is over its word limit, which section is bloated, whether their writing reads as AI-written, how it would look to Turnitin, or mentions aidetect, Binoculars or the desklib detector. Also covers calibrating the detector on a labelled corpus and generating one.
+description: Drive the aidetect CLI — counts a draft the way the IB counts it (by section, against a word limit) and scores prose offline for how AI-generated it reads. Use whenever the user asks how long a draft is, whether an EE or IA is over its word limit, which section is bloated, whether their writing reads as AI-written, how it would look to Turnitin, or mentions aidetect, Binoculars or the Vanguard detector. Also covers calibrating the detector on a labelled corpus and generating one.
 ---
 
 # aidetect
@@ -25,14 +25,14 @@ PYTHONPATH=src python -m aidetect.cli <subcommand> ...
 
 | command | cost | notes |
 |---|---|---|
-| `aidetect download [dir] [--pair gemma --mlx]` | **network, the only fetch**: ~1.5 GB for desklib, ~6 GB more plus a local quantization with the Gemma pair | run once before `score`, `bino` or `check`. `dir` is optional; given, it is saved to `~/.config/aidetect/models-dir` and every later run uses it as `HF_HOME` |
+| `aidetect download [dir] [--pair gemma --mlx]` | **network, the only fetch**: ~1.6 GB for Vanguard, ~6 GB more plus a local quantization with the Gemma pair | run once before `score`, `bino` or `check`. `dir` is optional; given, it is saved to `~/.config/aidetect/models-dir` and every later run uses it as `HF_HOME` |
 | `aidetect count <file.docx> [--limit N] [--json]` | instant, no model | the IB word count, by section and sub-section |
 | `aidetect extract <in.docx> [out.txt]` | instant, no model | writes the counted paragraphs out; defaults to `<name> prose.txt` beside the original |
-| `aidetect score <file>` | seconds, model from cache; exit 3 if not downloaded | desklib DeBERTa, higher = more AI-ish, flags >= 0.5 |
-| `aidetect score <file> --segments` | as `score` | overlapping 7-sentence windows; reports *% of prose in flagged segments*, the shape Turnitin reports |
+| `aidetect score <file>` | seconds, model from cache; exit 3 if not downloaded | Vanguard ModernBERT, higher = more AI-ish. Red at >= 0.93, borderline (amber) from 0.5 |
+| `aidetect score <file> --segments` | as `score` | overlapping 7-sentence windows inside each paragraph; reports *% of prose in flagged segments*, the shape Turnitin reports |
 | `aidetect bino <file> --mlx --pair gemma` | seconds per paragraph, model from cache; exit 3 if not downloaded | Binoculars, **lower** = more AI-ish |
-| `aidetect check <file>` | loads **both** models, so `download --pair gemma --mlx` first | the combined verdict, worst opinion per sentence. Prefer this when the user wants one answer |
-| `aidetect calibrate --human-dir D --ai-dir D` | as `bino`, plus ~0.55s per sample and ~0.87s per human window | refits the Binoculars threshold *and* the desklib amber band in one run. Measured on an Apple Silicon laptop: ~3.5 min for `corpora/human`, ~2 min for `corpora/human-tech`. Needs data that does not ship |
+| `aidetect check <file>` | loads **both** models, so `download --pair gemma --mlx` first | the combined verdict, worst opinion per sentence, Binoculars capped at amber. Prefer this when the user wants one answer |
+| `aidetect calibrate --human-dir D --ai-dir D` | as `bino`, plus ~0.55s per sample on an Apple Silicon laptop | refits the Binoculars threshold only; Vanguard's cut-offs are fixed. Needs data that does not ship |
 | `aidetect generate --topics M --out-dir D` | **network; NIM's free tier, rate limited rather than metered** | builds an AI calibration corpus through NVIDIA NIM. Needs `NVIDIA_API_KEY` set by the user. Pass `--append` when only new samples are wanted. Never run it unasked |
 
 **Default to `count`.** It answers the question the user usually has, costs
@@ -77,7 +77,8 @@ No other subcommand has `--json` yet; `score` and `bino` still print for humans.
   against 0.91), and the tech threshold is fitted on verified technical essays,
   where the default is not. It also cross-validates better: 95.1% held out an
   essay at a time, against 91.9% for the default. `--tag` works on `check`,
-  `bino` and `score --segments`.
+  `bino` and `calibrate`. `score` has no `--tag`: Vanguard's cut-offs are not
+  genre-specific.
 
   The reason has changed, so do not repeat the old one. On twelve paragraphs a
   side the genre gap read 0.07 and the tech threshold came out *below* the
@@ -113,22 +114,19 @@ No other subcommand has `--json` yet; `score` and `bino` still print for humans.
 - **Paragraph mode skips paragraphs under 25 words**, so a short or bullet-heavy
   draft can legitimately report "no paragraphs found". That is not a failure.
   `count` has no such floor, and neither do `score --segments` or `check`: those
-  slide windows over sentences, so short connective paragraphs are scored inside
-  a window instead of being dropped. That is the whole reason segment mode
+  slide windows over sentences, so a short connective paragraph is scored as its
+  own window instead of being dropped. That is the whole reason segment mode
   exists, since formulaic linking sentences are what detectors flag most.
-- **`check`'s two detectors are not equally granular.** desklib scores sentence
+- **`check`'s two detectors are not equally granular.** Vanguard scores sentence
   windows, Binoculars scores whole paragraphs, and the union takes the worse of
-  the two. A sentence can therefore be red because the paragraph around it is
-  red. The printed score is always desklib's.
-- **An empty amber band is a finding, not a bug, and it applies to both tags.**
-  `check` and `score --segments` print a line when over 10% of the human
-  calibration windows land in desklib's red zone. That is the case for the
-  humanities band (p90 0.8415 over 107 windows) and, since the corpus grew, for
-  `--tag tech` too (p90 0.7448 over 65 windows). Both clamp to red, so neither
-  has a band. Repeating that caveat matters: real human EE prose routinely
-  scores above 0.5 on desklib. The p90 has swung by more than 0.3 at every
-  corpus size, so never quote it as a measurement; the empty band is the
-  durable finding.
+  the two. A sentence can therefore be amber because the paragraph around it is.
+  The printed score is always Vanguard's.
+- **Only Vanguard can turn a sentence red in `check`.** Binoculars is capped at
+  amber, because it put 5 of 144 human corpus paragraphs past its threshold
+  where Vanguard put none. An amber sentence with a low printed score is
+  Binoculars' opinion alone.
+- **Vanguard is untested on paraphrased or "humanised" AI text.** A clean score
+  does not prove a passage is human-written.
 - **`count` strips a parenthetical only if it holds a 4-digit year, `ibid` or
   `et al`.** A citation style using none of those is counted as prose, which
   inflates the total. Say so if the draft's citations look unusual.
